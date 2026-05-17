@@ -2,7 +2,6 @@ const pool = require('../config/db');
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
-// Temporary OTP store (replace with Redis or DB in production)
 const otpStore = {};
 
 const sendOtp = async (req, res) => {
@@ -12,21 +11,15 @@ const sendOtp = async (req, res) => {
     return res.status(400).json({ message: 'Invalid phone number' });
   }
 
-  // Check if user exists
   try {
-    const result = await pool.query(
-      'SELECT * FROM users WHERE phone = $1',
-      [phone]
-    );
+    const result = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'User not registered' });
     }
 
-    // Generate mock OTP (in production this would be sent via SMS)
     const otp = '123456';
     otpStore[phone] = otp;
-
     console.log(`OTP for ${phone}: ${otp}`);
 
     return res.status(200).json({ message: 'OTP sent successfully' });
@@ -43,15 +36,10 @@ const verifyOtp = async (req, res) => {
     return res.status(401).json({ message: 'Invalid OTP' });
   }
 
-  // Clear OTP after use
   delete otpStore[phone];
 
   try {
-    const result = await pool.query(
-      'SELECT * FROM users WHERE phone = $1',
-      [phone]
-    );
-
+    const result = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
     const user = result.rows[0];
 
     const token = jwt.sign(
@@ -76,4 +64,17 @@ const verifyOtp = async (req, res) => {
   }
 };
 
-module.exports = { sendOtp, verifyOtp };
+const getProfile = async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, name, phone, designation, email FROM users WHERE id = $1',
+      [req.user.id]
+    );
+    return res.status(200).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+module.exports = { sendOtp, verifyOtp, getProfile };
